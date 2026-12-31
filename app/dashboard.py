@@ -1,168 +1,258 @@
-"""Interactive executive dashboard for Olist E-Commerce Analytics."""
+"""Simplified, editorial-style executive dashboard for Olist E-Commerce Analytics."""
 
 from pathlib import Path
+import sys
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 from src.build_mart import MART_OUTPUT_PATH, build_orders_mart
 
 
 st.set_page_config(
-    page_title="Olist Logistics & CX Intelligence",
+    page_title="Olist · Inteligencia Logística y CX",
     page_icon="📦",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
-CUSTOM_CSS = """
+EDITORIAL_CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 html, body, [class*="css"] {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #1A1D1A;
 }
 
 .stApp {
-    background: radial-gradient(circle at 12% 0%, #151E32 0%, #0B0F17 48%);
-    color: #E2E8F0;
+    background-color: #F7F6F2;
 }
 
-/* Hide default Streamlit chrome */
-#MainMenu {visibility: hidden;}
-footer {visibility: hidden;}
-header[data-testid="stHeader"] {background: transparent;}
+#MainMenu, footer, header[data-testid="stHeader"], [data-testid="stSidebarCollapsedControl"] {
+    visibility: hidden;
+    display: none;
+}
 
-.hero-eyebrow {
+.block-container {
+    padding-top: 2.2rem;
+    padding-bottom: 2.5rem;
+    max-width: 1240px;
+}
+
+.eyebrow {
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.78rem;
-    letter-spacing: 0.14em;
+    font-size: 0.74rem;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: #F59E0B;
-    margin-bottom: 0.35rem;
+    color: #5C615B;
+    margin-bottom: 0.4rem;
 }
 
 .hero-title {
-    font-size: 2.25rem;
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    line-height: 1.15;
-    color: #F8FAFC;
-    margin: 0 0 0.5rem 0;
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 2.65rem;
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    color: #121512;
+    margin: 0 0 0.6rem 0;
 }
 
 .hero-subtitle {
-    font-size: 1.02rem;
-    color: #94A3B8;
-    max-width: 78ch;
-    line-height: 1.55;
-    margin-bottom: 1.5rem;
+    font-size: 1rem;
+    color: #4A4E49;
+    max-width: 68ch;
+    line-height: 1.5;
+    margin-bottom: 1.4rem;
 }
 
 .kpi-card {
-    background: linear-gradient(145deg, rgba(18, 24, 38, 0.95), rgba(15, 23, 42, 0.75));
-    border: 1px solid rgba(148, 163, 184, 0.16);
-    border-radius: 14px;
-    padding: 1.15rem 1.25rem;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    background: #FFFFFF;
+    border: 1px solid #E5E2DC;
+    border-top: 2.5px solid #1A1D1A;
+    border-radius: 10px;
+    padding: 1.1rem 1.2rem;
+}
+
+.kpi-card.alert-top {
+    border-top-color: #B4430B;
+}
+
+.kpi-card.green-top {
+    border-top-color: #0E4B38;
 }
 
 .kpi-label {
-    font-size: 0.78rem;
-    font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    font-weight: 500;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: #94A3B8;
-    margin-bottom: 0.35rem;
+    letter-spacing: 0.08em;
+    color: #6B706A;
+    margin-bottom: 0.4rem;
 }
 
 .kpi-value {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 1.85rem;
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 2.15rem;
     font-weight: 700;
-    color: #F8FAFC;
+    color: #121512;
     font-variant-numeric: tabular-nums;
-    line-height: 1.15;
+    line-height: 1.1;
 }
 
-.kpi-delta-alert {
+.kpi-value.alert {
+    color: #B4430B;
+}
+
+.kpi-pill {
     display: inline-block;
-    margin-top: 0.45rem;
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: #FB7185;
-    background: rgba(244, 63, 94, 0.12);
-    border: 1px solid rgba(244, 63, 94, 0.25);
-    padding: 0.15rem 0.5rem;
+    margin-top: 0.55rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    padding: 0.18rem 0.55rem;
     border-radius: 999px;
 }
 
-.kpi-delta-ok {
-    display: inline-block;
-    margin-top: 0.45rem;
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: #34D399;
-    background: rgba(16, 185, 129, 0.12);
-    border: 1px solid rgba(16, 185, 129, 0.25);
-    padding: 0.15rem 0.5rem;
-    border-radius: 999px;
+.pill-green {
+    color: #0E4B38;
+    background: #E6F2ED;
 }
 
-.kpi-delta-amber {
-    display: inline-block;
-    margin-top: 0.45rem;
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: #FBBF24;
-    background: rgba(245, 158, 11, 0.12);
-    border: 1px solid rgba(245, 158, 11, 0.25);
-    padding: 0.15rem 0.5rem;
-    border-radius: 999px;
+.pill-terra {
+    color: #9A3412;
+    background: #FDECE6;
 }
 
-.insight-box {
-    background: rgba(245, 158, 11, 0.08);
-    border-left: 3px solid #F59E0B;
-    border-radius: 0 10px 10px 0;
-    padding: 0.9rem 1.1rem;
-    margin: 0.75rem 0 1.25rem 0;
-    font-size: 0.94rem;
-    color: #E2E8F0;
+.kpi-note {
+    margin-top: 0.55rem;
+    font-size: 0.8rem;
+    color: #5C615B;
+}
+
+.hallazgo-bar {
+    background: #FFFFFF;
+    border: 1px solid #E5E2DC;
+    border-left: 3px solid #B4430B;
+    border-radius: 8px;
+    padding: 0.85rem 1.1rem;
+    margin: 0.6rem 0 1.2rem 0;
+    font-size: 0.92rem;
+    color: #2D312C;
+    line-height: 1.5;
+}
+
+.hallazgo-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #B4430B;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-right: 0.6rem;
 }
 
 .case-card {
-    background: rgba(18, 24, 38, 0.85);
-    border: 1px solid rgba(148, 163, 184, 0.15);
-    border-radius: 12px;
+    background: #FFFFFF;
+    border: 1px solid #E5E2DC;
+    border-radius: 10px;
     padding: 1rem 1.2rem;
-    margin-bottom: 0.85rem;
+    margin-bottom: 0.75rem;
 }
 
 .case-num {
     font-family: 'JetBrains Mono', monospace;
-    color: #F59E0B;
-    font-weight: 700;
-    font-size: 0.82rem;
+    color: #0E4B38;
+    font-weight: 600;
+    font-size: 0.78rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
 </style>
 """
-st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+st.markdown(EDITORIAL_CSS, unsafe_allow_html=True)
 
-PLOTLY_LAYOUT = dict(
-    paper_bgcolor="rgba(0,0,0,0)",
-    plot_bgcolor="rgba(0,0,0,0)",
-    font=dict(family="Plus Jakarta Sans, sans-serif", color="#CBD5E1", size=12),
-    margin=dict(l=20, r=20, t=52, b=20),
-    xaxis=dict(gridcolor="rgba(148, 163, 184, 0.10)", zerolinecolor="rgba(148, 163, 184, 0.15)"),
-    yaxis=dict(gridcolor="rgba(148, 163, 184, 0.10)", zerolinecolor="rgba(148, 163, 184, 0.15)"),
+PLOTLY_BASE = dict(
+    paper_bgcolor="#FFFFFF",
+    plot_bgcolor="#FFFFFF",
+    font=dict(family="Plus Jakarta Sans, sans-serif", color="#2D312C", size=12),
+    margin=dict(l=24, r=24, t=56, b=24),
+    xaxis=dict(gridcolor="#EFECE6", zerolinecolor="#E5E2DC", showline=False),
+    yaxis=dict(gridcolor="#EFECE6", zerolinecolor="#E5E2DC", showline=False),
 )
 
 
-@st.cache_data(show_spinner="Cargando tabla analítica...")
+CATEGORY_ES = {
+    "health_beauty": "Salud y belleza",
+    "watches_gifts": "Relojes y regalos",
+    "bed_bath_table": "Cama, mesa y baño",
+    "sports_leisure": "Deportes y ocio",
+    "computers_accessories": "Informática y accesorios",
+    "furniture_decor": "Muebles y decoración",
+    "housewares": "Artículos del hogar",
+    "auto": "Automotriz",
+    "cool_stuff": "Novedades y regalos",
+    "telephony": "Telefonía",
+    "toys": "Juguetes",
+    "garden_tools": "Jardinería y herramientas",
+    "perfumery": "Perfumería",
+    "baby": "Bebés",
+    "electronics": "Electrónica",
+    "stationery": "Papelería",
+    "pet_shop": "Mascotas",
+    "office_furniture": "Muebles de oficina",
+    "fashion_bags_accessories": "Bolsos y accesorios",
+    "consoles_games": "Consolas y videojuegos",
+    "home_appliances": "Electrodomésticos",
+    "luggage_accessories": "Equipaje y viajes",
+}
+
+
+STATE_NAMES = {
+    "AC": "Acre",
+    "AL": "Alagoas",
+    "AM": "Amazonas",
+    "AP": "Amapá",
+    "BA": "Bahía",
+    "CE": "Ceará",
+    "DF": "Distrito Federal",
+    "ES": "Espírito Santo",
+    "GO": "Goiás",
+    "MA": "Maranhão",
+    "MG": "Minas Gerais",
+    "MS": "Mato Grosso do Sul",
+    "MT": "Mato Grosso",
+    "PA": "Pará",
+    "PB": "Paraíba",
+    "PE": "Pernambuco",
+    "PI": "Piauí",
+    "PR": "Paraná",
+    "RJ": "Río de Janeiro",
+    "RN": "Rio Grande do Norte",
+    "RO": "Rondônia",
+    "RR": "Roraima",
+    "RS": "Rio Grande do Sul",
+    "SC": "Santa Catarina",
+    "SE": "Sergipe",
+    "SP": "São Paulo",
+    "TO": "Tocantins",
+}
+
+
+def translate_category(cat: str) -> str:
+    """Translate English Olist category slug into clean Spanish label."""
+    if cat in CATEGORY_ES:
+        return CATEGORY_ES[cat]
+    return cat.replace("_", " ").capitalize()
+
+
+@st.cache_data(show_spinner="Cargando datos...")
 def load_data(mart_path: Path = MART_OUTPUT_PATH) -> pd.DataFrame:
     if not mart_path.exists():
         return build_orders_mart()
@@ -170,68 +260,46 @@ def load_data(mart_path: Path = MART_OUTPUT_PATH) -> pd.DataFrame:
 
 
 df = load_data()
+df["category_es"] = df["primary_category"].map(translate_category)
+df["state_name"] = df["customer_state"].map(lambda s: STATE_NAMES.get(s, s))
 
-# Sidebar filters
-with st.sidebar:
-    st.markdown("### Filtros del análisis")
-    all_states = sorted(df["customer_state"].dropna().unique().tolist())
-    selected_states = st.multiselect(
-        "Estados (UF)",
-        options=all_states,
-        default=[],
-        placeholder="Todos los estados (27)",
-    )
-
-    min_date = df["order_purchase_timestamp"].min().date()
-    max_date = df["order_purchase_timestamp"].max().date()
-    date_range = st.date_input(
-        "Rango de fechas de compra",
-        value=(min_date, max_date),
-        min_value=min_date,
-        max_value=max_date,
-    )
-
-    top_cats = df["primary_category"].value_counts().head(20).index.tolist()
-    selected_cats = st.multiselect(
-        "Categorías principales",
-        options=top_cats,
-        default=[],
-        placeholder="Todas las categorías",
-    )
-
-    st.divider()
-    st.caption(
-        "Fuente: Olist Brazilian E-Commerce (Kaggle) · Datos reales 2016–2018 · "
-        "Pipeline DuckDB + pandas + pytest"
-    )
-
-# Apply filters
-filtered = df.copy()
-if selected_states:
-    filtered = filtered[filtered["customer_state"].isin(selected_states)]
-if isinstance(date_range, tuple) and len(date_range) == 2:
-    start_d, end_d = pd.Timestamp(date_range[0]), pd.Timestamp(date_range[1]) + pd.Timedelta(days=1)
-    filtered = filtered[
-        (filtered["order_purchase_timestamp"] >= start_d)
-        & (filtered["order_purchase_timestamp"] < end_d)
-    ]
-if selected_cats:
-    filtered = filtered[filtered["primary_category"].isin(selected_cats)]
-
-if filtered.empty:
-    st.warning("No hay órdenes que coincidan con los filtros seleccionados.")
-    st.stop()
-
-# Hero Header
-st.markdown('<div class="hero-eyebrow">Olist E-Commerce · Caso de Estudio de Portafolio</div>', unsafe_allow_html=True)
-st.markdown('<h1 class="hero-title">Impacto Logístico en la Satisfacción del Cliente</h1>', unsafe_allow_html=True)
+# Header
+st.markdown('<div class="eyebrow">Olist E-Commerce · Inteligencia Logística y CX</div>', unsafe_allow_html=True)
+st.markdown('<h1 class="hero-title">Impacto del retraso logístico<br>en la experiencia del cliente</h1>', unsafe_allow_html=True)
 st.markdown(
     '<p class="hero-subtitle">'
-    "Análisis de 96,470 órdenes entregadas para identificar cómo los retrasos destruyen el puntaje de reseñas, "
-    "qué estados concentran el cuello de botella real y qué categorías tienen mayor ingreso expuesto."
+    "Análisis de 96,470 órdenes entregadas para identificar cómo la demora dispara las reseñas de 1 estrella "
+    "y dónde actuar primero."
     "</p>",
     unsafe_allow_html=True,
 )
+
+# Clean top filter bar (simple, hard to break)
+f1, f2, f3 = st.columns([1.2, 1.2, 0.8])
+with f1:
+    states_list = ["Todos los estados (27)"] + sorted(df["state_name"].dropna().unique().tolist())
+    selected_state = st.selectbox("Estado", options=states_list, index=0)
+with f2:
+    top_raw_cats = [
+        c for c in df["primary_category"].value_counts().head(15).index.tolist() if c != "unknown"
+    ]
+    cats_list = ["Todas las categorías"] + [translate_category(c) for c in top_raw_cats]
+    selected_cat = st.selectbox("Categoría principal", options=cats_list, index=0)
+with f3:
+    years_list = ["Todo el período (2016–2018)", "2017", "2018"]
+    selected_year = st.selectbox("Año de compra", options=years_list, index=0)
+
+filtered = df.copy()
+if selected_state != "Todos los estados (27)":
+    filtered = filtered[filtered["state_name"] == selected_state]
+if selected_cat != "Todas las categorías":
+    filtered = filtered[filtered["category_es"] == selected_cat]
+if selected_year != "Todo el período (2016–2018)":
+    filtered = filtered[filtered["order_purchase_timestamp"].dt.year == int(selected_year)]
+
+if filtered.empty:
+    st.info("No hay órdenes para esa combinación puntual. Prueba seleccionando 'Todos' en alguno de los filtros.")
+    st.stop()
 
 # KPI Row
 total_orders = len(filtered)
@@ -246,47 +314,47 @@ delayed_gmv = delayed_df["items_total_price"].sum()
 median_days = filtered["actual_delivery_days"].median()
 p90_days = filtered["actual_delivery_days"].quantile(0.90)
 
-c1, c2, c3, c4 = st.columns(4)
-with c1:
+k1, k2, k3, k4 = st.columns(4)
+with k1:
     st.markdown(
         f"""
-        <div class="kpi-card">
+        <div class="kpi-card green-top">
             <div class="kpi-label">Órdenes Analizadas</div>
             <div class="kpi-value">{total_orders:,}</div>
-            <span class="kpi-delta-ok">100% entregadas y sanitizadas</span>
+            <span class="pill-green kpi-pill">100% entregadas y sanitizadas</span>
         </div>
         """,
         unsafe_allow_html=True,
     )
-with c2:
+with k2:
     st.markdown(
         f"""
         <div class="kpi-card">
-            <div class="kpi-label">Tasa de Retraso</div>
+            <div class="kpi-label">Órdenes con Retraso (&gt;0d)</div>
             <div class="kpi-value">{delay_rate:.2f}%</div>
-            <span class="kpi-delta-amber">{len(delayed_df):,} órdenes fuera de plazo</span>
+            <div class="kpi-note">{len(delayed_df):,} órdenes fuera de fecha</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
-with c3:
+with k3:
     st.markdown(
         f"""
-        <div class="kpi-card">
+        <div class="kpi-card alert-top">
             <div class="kpi-label">1★ en Órdenes Retrasadas</div>
-            <div class="kpi-value">{delayed_one_star:.1f}%</div>
-            <span class="kpi-delta-alert">{multiplier:.1f}x vs. a tiempo ({ontime_one_star:.1f}%)</span>
+            <div class="kpi-value alert">{delayed_one_star:.1f}%</div>
+            <div class="kpi-note">{multiplier:.1f}x vs. a tiempo ({ontime_one_star:.1f}%)</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
-with c4:
+with k4:
     st.markdown(
         f"""
         <div class="kpi-card">
             <div class="kpi-label">Entrega P50 / P90</div>
             <div class="kpi-value">{median_days:.0f}d / {p90_days:.0f}d</div>
-            <span class="kpi-delta-amber">GMV retrasado: R$ {delayed_gmv:,.0f}</span>
+            <span class="pill-terra kpi-pill">GMV retrasado: R$ {delayed_gmv:,.0f}</span>
         </div>
         """,
         unsafe_allow_html=True,
@@ -296,24 +364,25 @@ st.markdown("<br>", unsafe_allow_html=True)
 
 tab1, tab2, tab3, tab4 = st.tabs(
     [
-        "1. Impacto del Retraso",
-        "2. Geografía (Dónde Actuar)",
-        "3. Categorías y Tendencia",
-        "4. Caso de Estudio (7 Partes)",
+        "1. Impacto del retraso",
+        "2. Geografía (dónde actuar)",
+        "3. Categorías y tendencia",
+        "4. Caso de estudio (7 partes)",
     ]
 )
 
 with tab1:
     st.markdown(
-        '<div class="insight-box">'
-        "<strong>Hallazgo clave:</strong> El deterioro de la experiencia no es gradual: pasar de entrega a tiempo "
-        "a solo <strong>1–3 días de retraso</strong> dispara las reseñas de 1 estrella, y a partir de los 4 días superan el 50%."
+        '<div class="hallazgo-bar">'
+        '<span class="hallazgo-tag">Hallazgo clave</span>'
+        "El deterioro no es gradual: pasar de entrega a tiempo a solo <strong>1–3 días de retraso</strong> "
+        "dispara las reseñas de 1 estrella, y a partir de los 4 días superan el <strong>50%</strong>."
         "</div>",
         unsafe_allow_html=True,
     )
-    col_a, col_b = st.columns(2)
+    c_left, c_right = st.columns(2)
 
-    with col_a:
+    with c_left:
         rev_df = filtered.dropna(subset=["review_score"]).copy()
 
         def _bucket(d: float) -> str:
@@ -332,7 +401,6 @@ with tab1:
             .agg(
                 orders=("order_id", "count"),
                 one_star_pct=("review_score", lambda s: (s == 1).mean() * 100),
-                avg_score=("review_score", "mean"),
             )
         )
         bucket_agg["delay_bucket"] = pd.Categorical(
@@ -340,25 +408,35 @@ with tab1:
         )
         bucket_agg = bucket_agg.sort_values("delay_bucket")
 
-        fig_sev = px.bar(
-            bucket_agg,
-            x="delay_bucket",
-            y="one_star_pct",
-            text=bucket_agg["one_star_pct"].map(lambda v: f"{v:.1f}%"),
-            color="one_star_pct",
-            color_continuous_scale=["#10B981", "#F59E0B", "#F43F5E"],
+        colors = ["#0E4B38", "#B45309", "#C2410C", "#B4430B"]
+        fig_sev = go.Figure(
+            go.Bar(
+                x=bucket_agg["delay_bucket"],
+                y=bucket_agg["one_star_pct"],
+                text=bucket_agg["one_star_pct"].map(lambda v: f"{v:.1f}%"),
+                textposition="outside",
+                marker_color=colors[: len(bucket_agg)],
+                customdata=bucket_agg["orders"],
+                hovertemplate="<b>%{x}</b><br>1★: %{y:.1f}%<br>Órdenes: %{customdata:,}<extra></extra>",
+            )
+        )
+        fig_sev.add_hline(
+            y=50,
+            line_dash="dash",
+            line_color="#B4430B",
+            annotation_text="Umbral crítico: 50%",
+            annotation_position="top left",
+            annotation_font_color="#B4430B",
+        )
+        fig_sev.update_layout(
+            **PLOTLY_BASE,
             title="Tasa de reseñas de 1 estrella según severidad del retraso",
-            labels={"delay_bucket": "Severidad", "one_star_pct": "% Reseñas 1★"},
-            custom_data=["orders", "avg_score"],
+            yaxis_title="% Reseñas 1★",
+            yaxis_range=[0, 82],
         )
-        fig_sev.update_traces(
-            textposition="outside",
-            hovertemplate="<b>%{x}</b><br>1★: %{y:.2f}%<br>Órdenes: %{customdata[0]:,}<br>Score prom: %{customdata[1]:.2f}<extra></extra>",
-        )
-        fig_sev.update_layout(**PLOTLY_LAYOUT, coloraxis_showscale=False, yaxis_range=[0, 82])
-        st.plotly_chart(fig_sev, use_container_width=True)
+        st.plotly_chart(fig_sev, width="stretch")
 
-    with col_b:
+    with c_right:
         box_df = filtered.dropna(subset=["review_score"]).copy()
         box_df["review_label"] = box_df["review_score"].astype(int).astype(str) + "★"
         fig_box = px.box(
@@ -366,19 +444,21 @@ with tab1:
             x="review_label",
             y="actual_delivery_days",
             color="review_label",
+            points=False,
             category_orders={"review_label": ["1★", "2★", "3★", "4★", "5★"]},
-            color_discrete_sequence=["#F43F5E", "#FB7185", "#F59E0B", "#38BDF8", "#10B981"],
-            title="Distribución de días reales de entrega por puntaje de reseña",
+            color_discrete_sequence=["#B4430B", "#C2410C", "#D97706", "#64748B", "#0E4B38"],
+            title="Días reales de entrega por puntaje de reseña (sin outliers extremos)",
             labels={"review_label": "Puntaje", "actual_delivery_days": "Días de entrega"},
         )
-        fig_box.update_layout(**PLOTLY_LAYOUT, showlegend=False, yaxis_range=[0, 60])
-        st.plotly_chart(fig_box, use_container_width=True)
+        fig_box.update_layout(**PLOTLY_BASE, showlegend=False, yaxis_range=[0, 55])
+        st.plotly_chart(fig_box, width="stretch")
 
 with tab2:
     st.markdown(
-        '<div class="insight-box">'
-        "<strong>Tasa vs. Volumen:</strong> Estados del Nordeste (AL, MA, SE) lideran en % de retraso, pero "
-        "<strong>Río de Janeiro (RJ)</strong> es la prioridad #1 de impacto por combinar alta tasa (~12.1%) con volumen masivo (>12k órdenes)."
+        '<div class="hallazgo-bar">'
+        '<span class="hallazgo-tag">Prioridad geográfica</span>'
+        "<strong>Río de Janeiro (RJ)</strong> y <strong>São Paulo (SP)</strong> concentran la mayor cantidad real de clientes afectados, "
+        "mientras que el Nordeste (<strong>AL, MA, SE</strong>) sufre las tasas porcentuales más altas."
         "</div>",
         unsafe_allow_html=True,
     )
@@ -388,89 +468,147 @@ with tab2:
             orders_count=("order_id", "count"),
             delayed_orders=("is_delayed", "sum"),
             delay_rate_pct=("is_delayed", lambda s: s.mean() * 100),
-            p50_days=("actual_delivery_days", "median"),
-            p90_days=("actual_delivery_days", lambda s: s.quantile(0.90)),
             gmv_brl=("items_total_price", "sum"),
         )
     )
-    state_meaningful = state_agg[state_agg["orders_count"] >= 50].sort_values("delay_rate_pct", ascending=False)
 
-    col_c, col_d = st.columns([1.25, 1])
-    with col_c:
-        fig_quad = px.scatter(
-            state_meaningful,
-            x="orders_count",
-            y="delay_rate_pct",
-            size="gmv_brl",
+    brazil_centroids = {
+        "AC": (-9.02, -70.81), "AL": (-9.57, -36.78), "AM": (-3.42, -65.86),
+        "AP": (1.41, -51.77), "BA": (-12.58, -41.70), "CE": (-5.50, -39.32),
+        "DF": (-15.79, -47.88), "ES": (-19.18, -40.31), "GO": (-15.83, -49.84),
+        "MA": (-4.96, -45.27), "MG": (-18.51, -44.56), "MS": (-20.77, -54.79),
+        "MT": (-12.68, -56.92), "PA": (-3.79, -52.48), "PB": (-7.24, -36.78),
+        "PE": (-8.81, -36.95), "PI": (-7.72, -42.73), "PR": (-25.25, -52.02),
+        "RJ": (-22.91, -43.17), "RN": (-5.40, -36.95), "RO": (-11.51, -63.58),
+        "RR": (2.74, -62.08), "RS": (-30.03, -51.23), "SC": (-27.24, -50.22),
+        "SE": (-10.57, -37.39), "SP": (-23.55, -46.63), "TO": (-10.18, -48.33),
+    }
+    state_agg["state_name"] = state_agg["customer_state"].map(lambda s: STATE_NAMES.get(s, s))
+    state_agg["lat"] = state_agg["customer_state"].map(lambda s: brazil_centroids.get(s, (None, None))[0])
+    state_agg["lon"] = state_agg["customer_state"].map(lambda s: brazil_centroids.get(s, (None, None))[1])
+    map_df = state_agg.dropna(subset=["lat", "lon"]).copy()
+
+    g_left, g_right = st.columns([1.15, 1])
+    with g_left:
+        fig_map = px.scatter_geo(
+            map_df,
+            lat="lat",
+            lon="lon",
+            size="delayed_orders",
             color="delay_rate_pct",
             text="customer_state",
-            log_x=True,
-            color_continuous_scale=["#10B981", "#F59E0B", "#F43F5E"],
-            title="Matriz de prioridad: Volumen de órdenes (log) vs. Tasa de retraso (%)",
-            labels={
-                "orders_count": "Volumen de órdenes (escala log)",
-                "delay_rate_pct": "Tasa de retraso (%)",
-            },
-            custom_data=["delayed_orders", "p50_days", "p90_days", "gmv_brl"],
+            size_max=30,
+            color_continuous_scale=["#0E4B38", "#D97706", "#B4430B"],
+            title="Mapa de Brasil · Tamaño: retrasos · Color: % retraso",
+            custom_data=["orders_count", "delayed_orders", "delay_rate_pct", "gmv_brl", "state_name"],
         )
-        fig_quad.update_traces(
-            textposition="top center",
+        fig_map.update_traces(
+            textposition="middle center",
+            textfont=dict(size=8, color="#FFFFFF", family="JetBrains Mono, monospace"),
+            marker=dict(line=dict(width=1, color="#FFFFFF"), opacity=0.9, sizemin=8),
             hovertemplate=(
-                "<b>Estado: %{text}</b><br>Órdenes: %{x:,}<br>Retraso: %{y:.2f}%<br>"
-                "Órdenes retrasadas: %{customdata[0]:,}<br>P50 / P90: %{customdata[1]:.0f}d / %{customdata[2]:.0f}d<br>"
-                "GMV: R$ %{customdata[3]:,.0f}<extra></extra>"
+                "<b>%{customdata[4]} (%{text})</b><br>Órdenes totales: %{customdata[0]:,}<br>"
+                "Órdenes retrasadas: %{customdata[1]:,}<br>Tasa de retraso: %{customdata[2]:.1f}%<br>"
+                "GMV total: R$ %{customdata[3]:,.0f}<extra></extra>"
             ),
         )
-        fig_quad.update_layout(**PLOTLY_LAYOUT, coloraxis_showscale=False)
-        st.plotly_chart(fig_quad, use_container_width=True)
-
-    with col_d:
-        top10_states = state_meaningful.head(10).sort_values("delay_rate_pct", ascending=True)
-        fig_states = px.bar(
-            top10_states,
-            x="delay_rate_pct",
-            y="customer_state",
-            orientation="h",
-            text=top10_states["delay_rate_pct"].map(lambda v: f"{v:.1f}%"),
-            color="delay_rate_pct",
-            color_continuous_scale=["#F59E0B", "#F43F5E"],
-            title="Top 10 estados con mayor tasa de retraso",
-            labels={"delay_rate_pct": "Tasa de retraso (%)", "customer_state": "Estado"},
+        fig_map.update_geos(
+            scope="south america",
+            center=dict(lat=-14.2, lon=-53.0),
+            projection_scale=1.55,
+            showland=True,
+            landcolor="#EFECE6",
+            showcountries=True,
+            countrycolor="#D6D2C9",
+            showocean=True,
+            oceancolor="#F7F6F2",
+            bgcolor="#FFFFFF",
         )
-        fig_states.update_traces(textposition="outside")
-        fig_states.update_layout(**PLOTLY_LAYOUT, coloraxis_showscale=False, xaxis_range=[0, 26])
-        st.plotly_chart(fig_states, use_container_width=True)
+        fig_map.update_layout(
+            paper_bgcolor="#FFFFFF",
+            font=dict(family="Plus Jakarta Sans, sans-serif", color="#2D312C", size=12),
+            margin=dict(l=10, r=10, t=50, b=10),
+            coloraxis_colorbar=dict(
+                title="% Retraso<br>(Verde=Bajo, Rojo=Alto)",
+                thickness=12,
+                len=0.7,
+            ),
+            height=460,
+        )
+        st.plotly_chart(fig_map, width="stretch", config={"displayModeBar": False})
+
+    with g_right:
+        metric_view = st.radio(
+            "Ordenar ranking por:",
+            options=["Cantidad de órdenes retrasadas", "Porcentaje (%) de retraso"],
+            horizontal=True,
+        )
+        if metric_view == "Cantidad de órdenes retrasadas":
+            top_states = state_agg.sort_values("delayed_orders", ascending=False).head(8).sort_values("delayed_orders", ascending=True)
+            max_delayed = float(top_states["delayed_orders"].max()) if not top_states.empty else 100.0
+            fig_rank = px.bar(
+                top_states,
+                x="delayed_orders",
+                y="state_name",
+                orientation="h",
+                text=top_states["delayed_orders"].map(lambda v: f"{int(v):,}"),
+                color_discrete_sequence=["#D97706"],
+                title="Top 8 estados por cantidad de órdenes retrasadas",
+                labels={"delayed_orders": "Órdenes con retraso", "state_name": "Estado"},
+            )
+            rank_xaxis_max = max_delayed * 1.18
+        else:
+            top_states = (
+                state_agg[state_agg["orders_count"] >= 100]
+                .sort_values("delay_rate_pct", ascending=False)
+                .head(8)
+                .sort_values("delay_rate_pct", ascending=True)
+            )
+            max_rate = float(top_states["delay_rate_pct"].max()) if not top_states.empty else 25.0
+            fig_rank = px.bar(
+                top_states,
+                x="delay_rate_pct",
+                y="state_name",
+                orientation="h",
+                text=top_states["delay_rate_pct"].map(lambda v: f"{v:.1f}%"),
+                color_discrete_sequence=["#B4430B"],
+                title="Top 8 estados por % de retraso (mín. 100 órdenes)",
+                labels={"delay_rate_pct": "% de retraso", "state_name": "Estado"},
+            )
+            rank_xaxis_max = max_rate * 1.18
+        fig_rank.update_traces(textposition="outside", cliponaxis=False)
+        fig_rank.update_layout(**PLOTLY_BASE, height=400, xaxis_range=[0, rank_xaxis_max])
+        st.plotly_chart(fig_rank, width="stretch")
 
 with tab3:
-    col_e, col_f = st.columns(2)
-    with col_e:
+    t_left, t_right = st.columns(2)
+    with t_left:
         cat_agg = (
-            filtered.groupby("primary_category", as_index=False)
+            filtered[filtered["primary_category"] != "unknown"]
+            .groupby("category_es", as_index=False)
             .agg(
-                orders_count=("order_id", "count"),
                 delayed_gmv=("items_total_price", lambda s: s[filtered.loc[s.index, "is_delayed"]].sum()),
-                delay_rate_pct=("is_delayed", lambda s: s.mean() * 100),
             )
             .sort_values("delayed_gmv", ascending=False)
-            .head(10)
+            .head(8)
             .sort_values("delayed_gmv", ascending=True)
         )
+        max_gmv = float(cat_agg["delayed_gmv"].max()) if not cat_agg.empty else 100_000.0
         fig_cat = px.bar(
             cat_agg,
             x="delayed_gmv",
-            y="primary_category",
+            y="category_es",
             orientation="h",
             text=cat_agg["delayed_gmv"].map(lambda v: f"R$ {v/1000:.1f}k"),
-            color="delay_rate_pct",
-            color_continuous_scale=["#38BDF8", "#F59E0B", "#F43F5E"],
-            title="Top 10 categorías por ingreso (GMV) expuesto a retrasos",
-            labels={"delayed_gmv": "GMV retrasado (R$)", "primary_category": "Categoría"},
+            color_discrete_sequence=["#B4430B"],
+            title="Top 8 categorías por ingreso (GMV) expuesto a retrasos",
+            labels={"delayed_gmv": "GMV retrasado (R$)", "category_es": "Categoría"},
         )
-        fig_cat.update_traces(textposition="outside")
-        fig_cat.update_layout(**PLOTLY_LAYOUT, coloraxis_showscale=False)
-        st.plotly_chart(fig_cat, use_container_width=True)
+        fig_cat.update_traces(textposition="outside", cliponaxis=False)
+        fig_cat.update_layout(**PLOTLY_BASE, xaxis_range=[0, max_gmv * 1.22])
+        st.plotly_chart(fig_cat, width="stretch")
 
-    with col_f:
+    with t_right:
         trend_df = (
             filtered[filtered["purchase_month"] >= "2017-01-01"]
             .groupby("purchase_month", as_index=False)
@@ -486,7 +624,7 @@ with tab3:
                 x=trend_df["purchase_month"],
                 y=trend_df["orders_count"],
                 name="Órdenes",
-                marker_color="rgba(56, 189, 248, 0.35)",
+                marker_color="#D6E4DE",
                 yaxis="y",
             )
         )
@@ -496,23 +634,22 @@ with tab3:
                 y=trend_df["delay_rate_pct"],
                 name="Tasa de retraso (%)",
                 mode="lines+markers",
-                line=dict(color="#F43F5E", width=3),
+                line=dict(color="#B4430B", width=2.5),
                 yaxis="y2",
             )
         )
+        trend_layout = {
+            **PLOTLY_BASE,
+            "margin": dict(l=24, r=24, t=70, b=55),
+            "yaxis": dict(title="Órdenes", gridcolor="#EFECE6"),
+        }
         fig_trend.update_layout(
-            **PLOTLY_LAYOUT,
-            title="Evolución mensual: Volumen de órdenes vs. Tasa de retraso (%)",
-            yaxis=dict(title="Órdenes", gridcolor="rgba(148, 163, 184, 0.10)"),
-            yaxis2=dict(
-                title="Retraso (%)",
-                overlaying="y",
-                side="right",
-                showgrid=False,
-            ),
-            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+            **trend_layout,
+            title="Evolución mensual: Volumen vs. Tasa de retraso (%)",
+            yaxis2=dict(title="Retraso (%)", overlaying="y", side="right", showgrid=False, range=[0, 22]),
+            legend=dict(orientation="h", yanchor="top", y=-0.16, xanchor="center", x=0.5),
         )
-        st.plotly_chart(fig_trend, use_container_width=True)
+        st.plotly_chart(fig_trend, width="stretch")
 
 with tab4:
     sections = [
@@ -529,8 +666,18 @@ with tab4:
             f"""
             <div class="case-card">
                 <div class="case-num">{title}</div>
-                <div style="margin-top:0.35rem; color:#CBD5E1; line-height:1.5;">{body}</div>
+                <div style="margin-top:0.35rem; color:#2D312C; line-height:1.5;">{body}</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
+
+st.markdown(
+    '<div style="margin-top:1.5rem; padding-top:0.8rem; border-top:1px solid #E5E2DC; '
+    'display:flex; justify-content:space-between; font-family:JetBrains Mono, monospace; '
+    'font-size:0.74rem; color:#6B706A;">'
+    '<span>Fuente: Olist Brazilian E-Commerce (Kaggle) · Datos reales 2016–2018</span>'
+    '<span>Pipeline: DuckDB + pandas + pytest · 96,470 órdenes sanitizadas</span>'
+    "</div>",
+    unsafe_allow_html=True,
+)

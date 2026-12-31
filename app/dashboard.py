@@ -8,10 +8,9 @@ import plotly.graph_objects as go
 import streamlit as st
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+MART_OUTPUT_PATH = PROJECT_ROOT / "data" / "processed" / "orders_mart.parquet"
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
-
-from src.build_mart import MART_OUTPUT_PATH, build_orders_mart
 
 
 st.set_page_config(
@@ -255,6 +254,7 @@ def translate_category(cat: str) -> str:
 @st.cache_data(show_spinner="Cargando datos...")
 def load_data(mart_path: Path = MART_OUTPUT_PATH) -> pd.DataFrame:
     if not mart_path.exists():
+        from src.build_mart import build_orders_mart
         return build_orders_mart()
     return pd.read_parquet(mart_path)
 

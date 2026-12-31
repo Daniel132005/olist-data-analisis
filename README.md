@@ -36,7 +36,6 @@ Olist es un marketplace brasileño que conecta a miles de vendedores con comprad
 ### 7. Aprendizajes
 - **Cruzar tablas `1:N` sin CTEs distorsiona el negocio:** Agregar `order_items` y `order_payments` antes del `JOIN` fue indispensable para no inflar el GMV.
 - **La mediana y el P90 superan al promedio:** En entregas con cola larga, el promedio oculta la experiencia real del peor 10% de clientes.
-- **Próxima iteración:** Incorporar la tabla `olist_geolocation_dataset.csv` para medir la distancia exacta entre `seller` y `customer` como predictor de retrasos.
 
 ---
 

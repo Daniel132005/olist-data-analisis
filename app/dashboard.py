@@ -659,7 +659,7 @@ with tab4:
         ("4. Análisis", "Se resolvieron relaciones 1:N con CTEs (items, pagos y deduplicación de reseñas), se calcularon días de retraso vs. fecha estimada, percentiles P50/P90 y exposición de GMV."),
         ("5. Hallazgos", "(1) Las reseñas de 1★ saltan de 6.6% a 53.8% (8.1x) cuando hay retraso. (2) RJ concentra el mayor impacto operativo (1,495 retrasos, 12.1%). (3) Health & Beauty, Watches & Gifts y Bed Bath Table concentran >R$ 264k en GMV retrasado."),
         ("6. Recomendación", "Priorizar acuerdos con transportistas en RJ y rutas hacia el Nordeste (AL/MA), y recalibrar la fecha estimada en categorías de alto GMV para evitar promesas incumplibles."),
-        ("7. Aprendizajes", "Sin deduplicar tablas 1:N ni separar tasa vs. volumen, las conclusiones cambian por completo. Próxima iteración: incorporar distancia vendedor-cliente vía geolocalización."),
+        ("7. Aprendizajes", "Sin deduplicar tablas 1:N ni separar tasa vs. volumen, las conclusiones cambian por completo: un estado pequeño puede liderar en tasa de retraso mientras el mayor impacto real está en mercados de alto volumen como RJ."),
     ]
     for title, body in sections:
         st.markdown(

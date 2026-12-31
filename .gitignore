@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+
+# Data files (keep raw/processed datasets out of Git)
+data/raw/*.csv
+data/raw/*.zip
+data/processed/*.parquet
+data/processed/*.duckdb
+*.duckdb.wal
+
+# Notebooks checkpoints
+.ipynb_checkpoints/
+
+# Environment & OS
+.env
+.DS_Store
+Thumbs.db

@@ -1,5 +1,7 @@
 # Olist E-Commerce Analytics — Caso de Estudio de Portafolio
 
+[![Dashboard en vivo](https://img.shields.io/badge/Dashboard_en_vivo-olistanalyze.streamlit.app-0E4B38?style=for-the-badge&logo=streamlit)](https://olistanalyze.streamlit.app)
+
 Análisis de datos end-to-end sobre el dataset público de **Olist (Brazilian E-Commerce)**, construido con un enfoque de ingeniería de software: SQL analítico con **DuckDB**, manipulación con **pandas**, pruebas automatizadas con **pytest** y visualización interactiva con **Plotly / Streamlit**.
 
 ---
